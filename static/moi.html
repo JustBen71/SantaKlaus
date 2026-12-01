@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mon perso secret</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="card">
+  <p class="kicker">❄️ TON ESPACE SECRET ❄️</p>
+  <h1>🎁 Qui vas-tu gâter ?</h1>
+
+  <form id="login" class="panel" onsubmit="enter(event)">
+    <label>Qui es-tu ? <select id="who" required></select></label>
+    <label>Ton code secret <input id="pin" inputmode="numeric" maxlength="4" placeholder="••••" required></label>
+    <button class="btn primary">Entrer</button>
+  </form>
+
+  <div id="app" hidden>
+    <p>Bonjour <strong id="hello"></strong> 👋</p>
+    <div id="groups"></div>
+    <section class="panel">
+      <h2>📝 Ma liste au Père Noël</h2>
+      <ul id="ideas" class="list"></ul>
+      <form class="row" onsubmit="addIdea(event)">
+        <input id="idea" placeholder="Une idée de cadeau…" required aria-label="Idée de cadeau">
+        <button class="btn small primary">Ajouter</button>
+      </form>
+    </section>
+  </div>
+  <a class="foot" href="/">← Retour</a>
+</main>
+<script src="/common.js"></script>
+<script>
+let me = {}, ideas = [];
+
+api('GET', '/users').then(us => {
+  $('who').innerHTML = '<option value="">— choisis ton prénom —</option>' + us.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
+});
+
+async function call(extra = {}) {
+  const r = await api('POST', '/me', { ...me, ...extra });
+  ideas = r.ideas;
+  return r;
+}
+
+async function enter(e) {
+  e.preventDefault();
+  me = { id: +$('who').value, pin: $('pin').value };
+  try {
+    const r = await call();
+    $('login').hidden = true; $('app').hidden = false;
+    $('hello').textContent = r.name;
+    $('groups').innerHTML = r.groups.map(g => `<section class="panel">
+      <h2>🎄 ${esc(g.name)}</h2>
+      <p>Budget max : <strong>${g.budget} €</strong></p>
+      ${g.target ? `
+        <button class="gift" onclick="this.classList.add('open')" aria-label="Ouvrir le cadeau pour découvrir ton perso secret">
+          <div class="box"></div><div class="lid"></div><div class="reveal">${esc(g.target.name)}</div>
+        </button>
+        <p class="muted" style="text-align:center">Clique sur le cadeau 🎁</p>
+        <div class="after">
+          <p>Tu offres un cadeau à <strong>${esc(g.target.name)}</strong> 🤫</p>
+          ${g.target.ideas.length ? `<p>Ses envies :</p><ul class="list">${g.target.ideas.map(i => `<li>🎀 ${esc(i)}</li>`).join('')}</ul>` : '<p class="muted">Pas encore d’idées sur sa liste.</p>'}
+        </div>` : '<p class="muted">⏳ Le tirage n’a pas encore eu lieu.</p>'}
+    </section>`).join('') || '<p class="muted">Tu n’es dans aucun groupe pour l’instant.</p>';
+    renderIdeas();
+  } catch { alert('Code incorrect'); }
+}
+
+function renderIdeas() {
+  $('ideas').innerHTML = ideas.map((t, i) => `<li><span>🎀 ${esc(t)}</span><button class="link" onclick="saveIdeas(ideas.filter((_, j) => j !== ${i}))">retirer</button></li>`).join('')
+    || '<li class="muted">Ta liste est vide, ajoute tes envies !</li>';
+}
+async function saveIdeas(list) { await call({ ideas: list }); renderIdeas(); }
+function addIdea(e) { e.preventDefault(); saveIdeas([...ideas, $('idea').value]); $('idea').value = ''; }
+</script>
+</body>
+</html>

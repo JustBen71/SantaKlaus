@@ -1,0 +1,70 @@
+:root {
+  --bg: #14231e; --card: #1a3d33; --gold: #f2c66d; --red: #b22d3a;
+  --text: #fff; --muted: #cfe0d8; --line: rgba(242, 198, 109, .55); --field: #12302a;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; padding: 16px; display: flex; justify-content: center; align-items: flex-start;
+  background: var(--bg); color: var(--text); font-family: "Segoe UI", system-ui, sans-serif;
+}
+.card {
+  position: relative; overflow: hidden; width: 100%; max-width: 900px;
+  background: var(--card); border-radius: 18px; padding: 24px 20px; text-align: center;
+}
+.card > :not(.flake) { position: relative; z-index: 1; }
+.kicker { color: var(--gold); letter-spacing: .04em; margin: 0; }
+h1 { font-size: 1.9rem; margin: .4em 0 .3em; }
+h2 { font-size: 1.2rem; margin: 0 0 12px; color: var(--gold); }
+.scene { width: 100%; max-width: 620px; display: block; margin: 10px auto 0; }
+
+.btn {
+  display: block; width: 100%; margin-top: 16px; padding: 18px; border-radius: 14px; border: 1px solid transparent;
+  font: inherit; font-size: 1.15rem; cursor: pointer; text-decoration: none; transition: transform .15s, filter .15s;
+}
+.btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
+.btn.primary { background: var(--red); color: #fff; }
+.btn.ghost { background: transparent; border-color: var(--gold); color: var(--gold); }
+.btn.small { display: inline-block; width: auto; margin: 0; padding: 10px 16px; font-size: .95rem; }
+.link { background: none; border: 0; color: var(--muted); cursor: pointer; font: inherit; text-decoration: underline; }
+.foot { display: inline-block; margin-top: 16px; color: var(--muted); }
+.muted { color: var(--muted); }
+
+.panel { background: rgba(0, 0, 0, .18); border-radius: 14px; padding: 16px; margin-top: 16px; text-align: left; }
+label { display: block; margin-top: 12px; }
+input, select { width: 100%; margin-top: 6px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: var(--text); font: inherit; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.row > input, .row > select { flex: 1; min-width: 110px; margin-top: 0; }
+.list { list-style: none; padding: 0; margin: 0; }
+.list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px dashed rgba(255, 255, 255, .12); }
+code { color: var(--gold); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; gap: 6px; align-items: center; margin: 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
+.chip input { width: auto; margin: 0; }
+.group { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+
+/* neige */
+.flake {
+  position: absolute; top: -10px; width: var(--s); height: var(--s); border-radius: 50%;
+  background: rgba(255, 255, 255, .55); pointer-events: none; animation: fall var(--d) linear infinite var(--delay);
+}
+@keyframes fall { to { top: 100%; transform: translateX(var(--x)); } }
+
+/* le cadeau à ouvrir */
+.gift { position: relative; width: 170px; height: 170px; margin: 20px auto 8px; cursor: pointer; animation: wobble 2.4s ease-in-out infinite; border: 0; background: none; display: block; }
+.gift .box { position: absolute; bottom: 0; left: 10px; width: 150px; height: 105px; border-radius: 6px;
+  background: linear-gradient(90deg, transparent 62px, #e6c27a 62px 88px, transparent 88px), #b53a43; transition: opacity .5s .3s, transform .5s .3s; }
+.gift .lid { position: absolute; top: 34px; left: 0; width: 170px; height: 34px; border-radius: 5px;
+  background: linear-gradient(90deg, transparent 72px, #e6c27a 72px 98px, transparent 98px), #d65a5c; transition: transform .6s, opacity .6s; }
+.gift .lid::before, .gift .lid::after { content: ""; position: absolute; top: -26px; width: 44px; height: 26px; border: 9px solid #e6c27a; border-radius: 50%; }
+.gift .lid::before { left: 40px; transform: rotate(-20deg); }
+.gift .lid::after { right: 40px; transform: rotate(20deg); }
+.gift .reveal { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.6rem; font-weight: 700; color: var(--gold); opacity: 0; transform: scale(.3); transition: opacity .5s .5s, transform .5s .5s; }
+.gift.open { animation: none; cursor: default; }
+.gift.open .lid { transform: translate(60px, -120px) rotate(35deg); opacity: 0; }
+.gift.open .box { transform: scale(.6); opacity: 0; }
+.gift.open .reveal { opacity: 1; transform: scale(1); }
+.after { display: none; text-align: center; }
+.open ~ .after { display: block; }
+.open + p { display: none; }
+@keyframes wobble { 0%, 100% { transform: rotate(0); } 10% { transform: rotate(-4deg); } 20% { transform: rotate(4deg); } 30% { transform: rotate(0); } }
+@media (prefers-reduced-motion: reduce) { .flake, .gift { animation: none; } }

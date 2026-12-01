@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atelier du Père Noël</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="card">
+  <p class="kicker">❄️ L'ATELIER DU PÈRE NOËL ❄️</p>
+  <h1>🎅 Administration</h1>
+
+  <form id="login" class="panel" onsubmit="login(event)">
+    <label>Mot de passe admin <input id="pw" type="password" required autofocus></label>
+    <button class="btn primary">Entrer dans l'atelier</button>
+  </form>
+
+  <div id="app" hidden>
+    <section class="panel">
+      <h2>👥 Participants</h2>
+      <p class="muted">Donne à chacun son code secret pour qu'il découvre son perso.</p>
+      <form class="row" onsubmit="addUser(event)">
+        <input id="uname" placeholder="Prénom" required aria-label="Prénom">
+        <button class="btn small primary">Ajouter</button>
+      </form>
+      <ul id="users" class="list"></ul>
+    </section>
+    <section class="panel">
+      <h2>🎄 Groupes</h2>
+      <form class="row" onsubmit="addGroup(event)">
+        <input id="gname" placeholder="Nom du groupe" required aria-label="Nom du groupe">
+        <input id="gbudget" type="number" min="0" placeholder="Budget max (€)" required aria-label="Budget max">
+        <button class="btn small primary">Créer</button>
+      </form>
+      <div id="groups"></div>
+    </section>
+  </div>
+  <a class="foot" href="/">← Retour</a>
+</main>
+<script src="/common.js"></script>
+<script>
+let pw = sessionStorage.getItem('pw') || '', data;
+const adm = (m, u, b) => api(m, u, b, { 'X-Admin': pw });
+const nameOf = id => data.users.find(u => u.id === id)?.name ?? '?';
+
+async function login(e) {
+  e?.preventDefault();
+  if (e) pw = $('pw').value;
+  try {
+    await load();
+    sessionStorage.setItem('pw', pw);
+    $('login').hidden = true; $('app').hidden = false;
+  } catch { if (e) alert('Mot de passe incorrect'); }
+}
+if (pw) login();
+
+async function load() { data = await adm('GET', '/admin/state'); render(); }
+const act = f => async (...a) => { try { await f(...a); await load(); } catch (err) { alert(err.message === '409' ? 'Tirage impossible avec ces contraintes 😕' : 'Erreur ' + err.message); } };
+
+const addUser = act(async e => { e.preventDefault(); await adm('POST', '/admin/users', { name: $('uname').value }); $('uname').value = ''; });
+const delUser = act(async id => { if (confirm(`Supprimer ${nameOf(id)} ?`)) await adm('DELETE', '/admin/users/' + id); });
+const addGroup = act(async e => { e.preventDefault(); await adm('POST', '/admin/groups', { name: $('gname').value, budget: +$('gbudget').value }); $('gname').value = $('gbudget').value = ''; });
+const delGroup = act(async id => { if (confirm('Supprimer ce groupe ?')) await adm('DELETE', '/admin/groups/' + id); });
+const draw = act(async id => { await saveGroup(id); await adm('POST', `/admin/groups/${id}/draw`); });
+
+// lit le formulaire du groupe ; `edit` modifie les exclusions avant l'envoi
+async function saveGroup(id, edit = x => x) {
+  const el = document.querySelector(`[data-id="${id}"]`), g = data.groups.find(g => g.id === id);
+  await adm('PUT', '/admin/groups/' + id, {
+    name: el.querySelector('.g-name').value,
+    budget: +el.querySelector('.g-budget').value,
+    members: [...el.querySelectorAll('.chip input:checked')].map(c => +c.value),
+    exclusions: edit(g.exclusions),
+  });
+}
+const save = act(id => saveGroup(id));
+const addExcl = act(id => {
+  const el = document.querySelector(`[data-id="${id}"]`), a = +el.querySelector('.ex-a').value, b = +el.querySelector('.ex-b').value;
+  if (a === b) throw new Error('choisis deux personnes différentes');
+  return saveGroup(id, ex => [...ex, [a, b]]);
+});
+const delExcl = act((id, i) => saveGroup(id, ex => ex.filter((_, j) => j !== i)));
+
+function render() {
+  $('users').innerHTML = data.users.map(u => `<li><span>${esc(u.name)} · code <code>${esc(u.pin)}</code></span>
+    <button class="link" onclick="delUser(${u.id})">supprimer</button></li>`).join('') || '<li class="muted">Personne pour l’instant</li>';
+  const opts = data.users.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
+  $('groups').innerHTML = data.groups.map(g => `<div class="group" data-id="${g.id}">
+    <div class="row">
+      <input class="g-name" value="${esc(g.name)}" aria-label="Nom du groupe">
+      <input class="g-budget" type="number" min="0" value="${g.budget}" aria-label="Budget max"> €
+    </div>
+    <p>Membres :</p>
+    <div class="chips">${data.users.map(u => `<label class="chip"><input type="checkbox" value="${u.id}" ${g.members.includes(u.id) ? 'checked' : ''}> ${esc(u.name)}</label>`).join('')}</div>
+    <p>Ne peuvent pas se tirer :</p>
+    <ul class="list">${g.exclusions.map(([a, b], i) => `<li>${esc(nameOf(a))} ✕ ${esc(nameOf(b))} <button class="link" onclick="delExcl(${g.id},${i})">retirer</button></li>`).join('') || '<li class="muted">Aucune contrainte</li>'}</ul>
+    <div class="row">
+      <select class="ex-a" aria-label="Personne 1">${opts}</select><span>✕</span><select class="ex-b" aria-label="Personne 2">${opts}</select>
+      <button class="btn small ghost" onclick="addExcl(${g.id})">Ajouter</button>
+    </div>
+    <p>${g.drawn ? '✅ Tirage effectué, chacun peut découvrir son perso secret.' : '⏳ Pas encore de tirage.'}</p>
+    <div class="row">
+      <button class="btn small ghost" onclick="save(${g.id})">Enregistrer</button>
+      <button class="btn small primary" onclick="draw(${g.id})">🎲 ${g.drawn ? 'Relancer' : 'Lancer'} le tirage</button>
+      <button class="link" onclick="delGroup(${g.id})">supprimer le groupe</button>
+    </div>
+  </div>`).join('');
+}
+</script>
+</body>
+</html>
